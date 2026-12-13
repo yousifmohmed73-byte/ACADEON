@@ -261,6 +261,25 @@ export default function AdminPage() {
       <section style={styles.managementCard}>
         <div>
           <span style={styles.managementEyebrow}>
+            QUESTION BANK
+          </span>
+          <h2 style={styles.managementTitle}>بنك الأسئلة</h2>
+          <p style={styles.muted}>
+            إضافة الأسئلة وتعديلها وحذفها وتصنيفها حسب الصف والمادة والوحدة ومستوى الصعوبة.
+          </p>
+        </div>
+
+        <button
+          style={styles.toolsButton}
+          onClick={() => router.push("/admin/question-bank")}
+        >
+          فتح بنك الأسئلة ←
+        </button>
+      </section>
+
+      <section style={styles.managementCard}>
+        <div>
+          <span style={styles.managementEyebrow}>
             SUBSCRIPTION MANAGEMENT
           </span>
           <h2 style={styles.managementTitle}>
