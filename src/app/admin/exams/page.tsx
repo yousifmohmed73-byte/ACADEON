@@ -270,6 +270,10 @@ export default function AdminExamsPage() {
       return "اكتب اسم الامتحان أولًا.";
     }
 
+    if (form.questions.length > 100) {
+      return "الحد الأقصى لعدد أسئلة الامتحان هو 100 سؤال.";
+    }
+
     if (form.title.trim().length > 120) {
       return "اسم الامتحان طويل جدًا.";
     }
