@@ -16,10 +16,7 @@ import { saveStudentResult } from "@/lib/results";
 import StudentGate from "@/components/StudentGate";
 import StudentNavigation from "@/components/StudentNavigation";
 
-const TOOL_INFO: Record<
-  string,
-  { name: string; description: string }
-> = {
+const TOOL_INFO: Record<string, { name: string; description: string }> = {
   questionSolver: {
     name: "حل الأسئلة",
     description: "اكتب سؤالك أو أرفق صورة واضحة للحصول على الحل.",
@@ -34,7 +31,7 @@ const TOOL_INFO: Record<
   },
   flashcards: {
     name: "البطاقات التعليمية",
-    description: "حوّل المحتوى إلى أسئلة وأجوبة للمراجعة.",
+    description: "حوّل المحتوى إلى بطاقات تفاعلية للمراجعة.",
   },
   examGenerator: {
     name: "إنشاء امتحان",
@@ -50,6 +47,11 @@ type SelectedImage = {
   name: string;
   mimeType: string;
   data: string;
+};
+
+type Flashcard = {
+  question: string;
+  answer: string;
 };
 
 type UsageState = {
@@ -69,21 +71,40 @@ function getCairoDate(): string {
     day: "2-digit",
   }).formatToParts(new Date());
 
-  const year =
-    parts.find((part) => part.type === "year")?.value || "";
-  const month =
-    parts.find((part) => part.type === "month")?.value || "";
-  const day =
-    parts.find((part) => part.type === "day")?.value || "";
+  const year = parts.find((part) => part.type === "year")?.value || "";
+  const month = parts.find((part) => part.type === "month")?.value || "";
+  const day = parts.find((part) => part.type === "day")?.value || "";
 
   return `${year}-${month}-${day}`;
+}
+
+function parseFlashcards(value: string): Flashcard[] {
+  try {
+    const parsed = JSON.parse(value);
+    if (!parsed || !Array.isArray(parsed.cards)) return [];
+
+    return parsed.cards
+      .filter(
+        (card: unknown): card is Flashcard =>
+          typeof card === "object" &&
+          card !== null &&
+          "question" in card &&
+          "answer" in card &&
+          typeof card.question === "string" &&
+          typeof card.answer === "string" &&
+          Boolean(card.question.trim()) &&
+          Boolean(card.answer.trim())
+      )
+      .slice(0, 20);
+  } catch {
+    return [];
+  }
 }
 
 function ToolRunner() {
   const params = useParams<{ toolId: string }>();
   const toolId = params.toolId;
   const tool = TOOL_INFO[toolId];
-
   const fileInput = useRef<HTMLInputElement>(null);
 
   const [prompt, setPrompt] = useState("");
@@ -94,6 +115,7 @@ function ToolRunner() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [toolUnavailable, setToolUnavailable] = useState(false);
+  const [flippedCards, setFlippedCards] = useState<number[]>([]);
 
   const [usage, setUsage] = useState<UsageState>({
     used: 0,
@@ -103,6 +125,11 @@ function ToolRunner() {
     loading: true,
     error: "",
   });
+
+  const flashcards = useMemo(
+    () => (toolId === "flashcards" ? parseFlashcards(answer) : []),
+    [answer, toolId]
+  );
 
   const canSubmit = useMemo(
     () => Boolean(prompt.trim() || images.length > 0),
@@ -161,10 +188,7 @@ function ToolRunner() {
           return;
         }
 
-        if (
-          !("enabled" in savedTool) ||
-          savedTool.enabled !== true
-        ) {
+        if (!("enabled" in savedTool) || savedTool.enabled !== true) {
           setToolUnavailable(true);
           setUsage((current) => ({
             ...current,
@@ -186,15 +210,8 @@ function ToolRunner() {
         limit = savedTool.usageLimit;
       }
 
-      // نقرأ العداد حتى لو كان الحد غير محدود.
       const usageSnapshot = await getDoc(
-        doc(
-          db,
-          "users",
-          user.uid,
-          "toolUsage",
-          `${toolId}_${date}`
-        )
+        doc(db, "users", user.uid, "toolUsage", `${toolId}_${date}`)
       );
 
       let used = 0;
@@ -212,12 +229,10 @@ function ToolRunner() {
       }
 
       setToolUnavailable(false);
-
       setUsage({
         used,
         limit,
-        remaining:
-          limit === 0 ? null : Math.max(0, limit - used),
+        remaining: limit === 0 ? null : Math.max(0, limit - used),
         date,
         loading: false,
         error: "",
@@ -236,12 +251,7 @@ function ToolRunner() {
   }, [refreshUsage]);
 
   function applyServerUsage(serverUsage: unknown) {
-    if (
-      !serverUsage ||
-      typeof serverUsage !== "object"
-    ) {
-      return false;
-    }
+    if (!serverUsage || typeof serverUsage !== "object") return false;
 
     const value = serverUsage as {
       used?: unknown;
@@ -296,11 +306,7 @@ function ToolRunner() {
       return;
     }
 
-    const allowedTypes = [
-      "image/jpeg",
-      "image/png",
-      "image/webp",
-    ];
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
 
     try {
       const converted = await Promise.all(
@@ -308,17 +314,13 @@ function ToolRunner() {
           (file) =>
             new Promise<SelectedImage>((resolve, reject) => {
               if (!allowedTypes.includes(file.type)) {
-                reject(
-                  new Error("استخدم صور JPG أو PNG أو WEBP فقط.")
-                );
+                reject(new Error("استخدم صور JPG أو PNG أو WEBP فقط."));
                 return;
               }
 
               if (file.size > 900 * 1024) {
                 reject(
-                  new Error(
-                    "حجم الصورة الواحدة يجب ألا يتجاوز 900 كيلوبايت."
-                  )
+                  new Error("حجم الصورة الواحدة يجب ألا يتجاوز 900 كيلوبايت.")
                 );
                 return;
               }
@@ -352,9 +354,7 @@ function ToolRunner() {
       setImages((current) => [...current, ...converted]);
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : "تعذرت إضافة الصور."
+        err instanceof Error ? err.message : "تعذرت إضافة الصور."
       );
     }
   }
@@ -363,6 +363,18 @@ function ToolRunner() {
     setImages((current) =>
       current.filter((_, imageIndex) => imageIndex !== index)
     );
+  }
+
+  function toggleCard(index: number) {
+    setFlippedCards((current) =>
+      current.includes(index)
+        ? current.filter((item) => item !== index)
+        : [...current, index]
+    );
+  }
+
+  function resetCards() {
+    setFlippedCards([]);
   }
 
   async function handleSubmit(
@@ -388,6 +400,7 @@ function ToolRunner() {
     setError("");
     setMessage("");
     setAnswer("");
+    setFlippedCards([]);
 
     try {
       const idToken = await user.getIdToken();
@@ -417,17 +430,13 @@ function ToolRunner() {
       try {
         data = await response.json();
       } catch {
-        throw new Error(
-          "وصل رد غير صالح من الخادم. حاول مرة أخرى."
-        );
+        throw new Error("وصل رد غير صالح من الخادم. حاول مرة أخرى.");
       }
 
       const receivedUsage = applyServerUsage(data.usage);
 
       if (!response.ok) {
-        if (!receivedUsage) {
-          void refreshUsage();
-        }
+        if (!receivedUsage) void refreshUsage();
 
         throw new Error(
           typeof data.error === "string"
@@ -440,23 +449,32 @@ function ToolRunner() {
         typeof data.answer !== "string" ||
         !data.answer.trim()
       ) {
-        if (!receivedUsage) {
-          void refreshUsage();
-        }
+        if (!receivedUsage) void refreshUsage();
 
         throw new Error(
           "لم تصل إجابة صالحة من خدمة الذكاء الاصطناعي."
         );
       }
 
-      if (!receivedUsage) {
-        void refreshUsage();
-      }
+      if (!receivedUsage) void refreshUsage();
 
       setAnswer(data.answer);
-      setMessage(
-        "تم إنشاء الإجابة بنجاح. يمكنك حفظها في سجل النتائج."
-      );
+
+      if (toolId === "flashcards") {
+        const cards = parseFlashcards(data.answer);
+
+        if (cards.length === 0) {
+          setMessage(
+            "تم استلام النتيجة، لكن لم يتم العثور على بطاقات صالحة. حاول إدخال محتوى أوضح."
+          );
+        } else {
+          setMessage(`تم إنشاء ${cards.length} بطاقة تعليمية. اضغط على أي بطاقة لكشف الإجابة.`);
+        }
+      } else {
+        setMessage(
+          "تم إنشاء الإجابة بنجاح. يمكنك حفظها في سجل النتائج."
+        );
+      }
     } catch (err) {
       setError(
         err instanceof Error
@@ -479,13 +497,22 @@ function ToolRunner() {
 
     try {
       const title =
-        prompt.trim().slice(0, 120) ||
-        `نتيجة ${tool.name}`;
+        prompt.trim().slice(0, 120) || `نتيجة ${tool.name}`;
+
+      const content =
+        toolId === "flashcards" && flashcards.length > 0
+          ? flashcards
+              .map(
+                (card, index) =>
+                  `البطاقة ${index + 1}\nالسؤال: ${card.question}\nالإجابة: ${card.answer}`
+              )
+              .join("\n\n")
+          : answer;
 
       await saveStudentResult(user.uid, {
         title,
         tool: tool.name,
-        content: answer,
+        content,
       });
 
       setMessage("تم حفظ النتيجة في سجل النتائج بنجاح.");
@@ -531,9 +558,7 @@ function ToolRunner() {
         </div>
 
         {usage.loading ? (
-          <p style={styles.usageText}>
-            جاري تحميل عداد الاستخدام...
-          </p>
+          <p style={styles.usageText}>جاري تحميل عداد الاستخدام...</p>
         ) : usage.error ? (
           <div>
             <p style={styles.usageWarning}>{usage.error}</p>
@@ -563,10 +588,7 @@ function ToolRunner() {
             <div
               style={styles.progressTrack}
               role="progressbar"
-              aria-valuenow={Math.min(
-                usage.used,
-                usage.limit
-              )}
+              aria-valuenow={Math.min(usage.used, usage.limit)}
               aria-valuemin={0}
               aria-valuemax={usage.limit}
               aria-label="استهلاك الطلبات اليومية"
@@ -598,9 +620,7 @@ function ToolRunner() {
       {toolUnavailable ? (
         <section style={styles.unavailableCard}>
           <h2>الأداة غير متاحة حاليًا</h2>
-          <p>
-            تم إيقاف الأداة أو إزالتها من لوحة الإدارة.
-          </p>
+          <p>تم إيقاف الأداة أو إزالتها من لوحة الإدارة.</p>
           <a href="/dashboard/tools" style={styles.back}>
             العودة إلى مركز الأدوات
           </a>
@@ -624,9 +644,7 @@ function ToolRunner() {
             disabled={loading}
           />
 
-          <div style={styles.counter}>
-            {prompt.length} / 10000
-          </div>
+          <div style={styles.counter}>{prompt.length} / 10000</div>
 
           <div style={styles.uploadArea}>
             <button
@@ -701,11 +719,76 @@ function ToolRunner() {
       {answer && (
         <section style={styles.answerCard}>
           <div style={styles.answerHeader}>
-            <h2 style={styles.answerTitle}>النتيجة</h2>
+            <h2 style={styles.answerTitle}>
+              {toolId === "flashcards" ? "بطاقاتك التعليمية" : "النتيجة"}
+            </h2>
             <span style={styles.answerMark}>ACADEON AI</span>
           </div>
 
-          <div style={styles.answerText}>{answer}</div>
+          {toolId === "flashcards" && flashcards.length > 0 ? (
+            <>
+              <p style={styles.cardsHint}>
+                اختبر ذاكرتك: اقرأ السؤال، وفكر في الإجابة، ثم اضغط على البطاقة لكشفها.
+              </p>
+
+              <div style={styles.cardsToolbar}>
+                <span style={styles.cardsCount}>
+                  {flashcards.length} بطاقة
+                </span>
+                <button
+                  type="button"
+                  style={styles.resetCards}
+                  onClick={resetCards}
+                >
+                  إعادة ضبط البطاقات
+                </button>
+              </div>
+
+              <div style={styles.cardsGrid}>
+                {flashcards.map((card, index) => {
+                  const isFlipped = flippedCards.includes(index);
+
+                  return (
+                    <button
+                      type="button"
+                      key={`${index}-${card.question.slice(0, 30)}`}
+                      style={{
+                        ...styles.flashcard,
+                        ...(isFlipped ? styles.flashcardFlipped : {}),
+                      }}
+                      onClick={() => toggleCard(index)}
+                      aria-label={`البطاقة ${index + 1}: ${isFlipped ? "الإجابة" : "السؤال"}. اضغط للتقليب`}
+                      aria-pressed={isFlipped}
+                    >
+                      <span style={styles.cardNumber}>
+                        البطاقة {index + 1} من {flashcards.length}
+                      </span>
+
+                      <span style={styles.cardSide}>
+                        {isFlipped ? "الإجابة" : "السؤال"}
+                      </span>
+
+                      <span style={styles.cardContent}>
+                        {isFlipped ? card.answer : card.question}
+                      </span>
+
+                      <span style={styles.cardFlipHint}>
+                        {isFlipped
+                          ? "↻ اضغط للعودة إلى السؤال"
+                          : "↻ اضغط لكشف الإجابة"}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <p style={styles.cardsProgress}>
+                كشفت {flippedCards.length} من {flashcards.length} إجابة
+              </p>
+            </>
+          ) : (
+            <div style={styles.answerText}>{answer}</div>
+          )}
 
           <button
             type="button"
@@ -744,9 +827,7 @@ const styles: Record<string, CSSProperties> = {
     fontFamily: "Arial, sans-serif",
     direction: "rtl",
   },
-  header: {
-    marginBottom: 20,
-  },
+  header: { marginBottom: 20 },
   eyebrow: {
     color: "#FF4D8D",
     fontSize: 11,
@@ -786,10 +867,7 @@ const styles: Record<string, CSSProperties> = {
     fontSize: 11,
     margin: 0,
   },
-  usageIcon: {
-    color: "#00D4FF",
-    fontSize: 30,
-  },
+  usageIcon: { color: "#00D4FF", fontSize: 30 },
   usageNumber: {
     color: "#E7EDF5",
     fontSize: 19,
@@ -875,9 +953,7 @@ const styles: Record<string, CSSProperties> = {
     marginTop: 7,
     textAlign: "left",
   },
-  uploadArea: {
-    marginTop: 20,
-  },
+  uploadArea: { marginTop: 20 },
   uploadButton: {
     border: "1px solid #00D4FF",
     background: "#10283A",
@@ -891,11 +967,7 @@ const styles: Record<string, CSSProperties> = {
     fontSize: 11,
     lineHeight: 1.8,
   },
-  imageList: {
-    marginTop: 12,
-    display: "grid",
-    gap: 8,
-  },
+  imageList: { marginTop: 12, display: "grid", gap: 8 },
   imageItem: {
     display: "flex",
     justifyContent: "space-between",
@@ -960,10 +1032,7 @@ const styles: Record<string, CSSProperties> = {
     alignItems: "center",
     gap: 10,
   },
-  answerTitle: {
-    color: "#00D4FF",
-    fontSize: 20,
-  },
+  answerTitle: { color: "#00D4FF", fontSize: 20 },
   answerMark: {
     color: "#FF4D8D",
     fontSize: 10,
@@ -977,6 +1046,87 @@ const styles: Record<string, CSSProperties> = {
     overflowWrap: "anywhere",
     marginTop: 12,
   },
+  cardsHint: {
+    color: "#AAB6C8",
+    lineHeight: 1.9,
+    fontSize: 13,
+    marginTop: 8,
+  },
+  cardsToolbar: {
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 10,
+    flexWrap: "wrap",
+    margin: "18px 0",
+  },
+  cardsCount: {
+    color: "#00D4FF",
+    fontWeight: 800,
+    fontSize: 13,
+  },
+  resetCards: {
+    border: "1px solid #40516A",
+    borderRadius: 9,
+    padding: "9px 12px",
+    background: "#19283B",
+    color: "#DCE7F5",
+    fontWeight: 700,
+  },
+  cardsGrid: {
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 230px), 1fr))",
+    gap: 14,
+  },
+  flashcard: {
+    minHeight: 220,
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "stretch",
+    justifyContent: "space-between",
+    gap: 16,
+    padding: 18,
+    border: "1px solid #176080",
+    borderRadius: 16,
+    background: "linear-gradient(145deg, #142D43, #102033)",
+    color: "#E7EDF5",
+    textAlign: "right",
+    cursor: "pointer",
+    transition: "transform 0.2s ease, border-color 0.2s ease",
+  },
+  flashcardFlipped: {
+    background: "linear-gradient(145deg, #183B38, #102B32)",
+    border: "1px solid #36B99A",
+  },
+  cardNumber: {
+    color: "#8297B2",
+    fontSize: 11,
+    fontWeight: 700,
+  },
+  cardSide: {
+    color: "#00D4FF",
+    fontSize: 12,
+    fontWeight: 800,
+  },
+  cardContent: {
+    color: "#F1F6FC",
+    fontSize: 16,
+    fontWeight: 700,
+    lineHeight: 2,
+    whiteSpace: "pre-wrap",
+    overflowWrap: "anywhere",
+  },
+  cardFlipHint: {
+    color: "#9EB0C5",
+    fontSize: 11,
+    lineHeight: 1.7,
+  },
+  cardsProgress: {
+    color: "#62E6B4",
+    fontSize: 12,
+    fontWeight: 700,
+    marginTop: 16,
+  },
   saveButton: {
     width: "100%",
     marginTop: 20,
@@ -987,9 +1137,7 @@ const styles: Record<string, CSSProperties> = {
     color: "#00D4FF",
     fontWeight: 800,
   },
-  back: {
-    color: "#00D4FF",
-  },
+  back: { color: "#00D4FF" },
   footer: {
     textAlign: "center",
     color: "#63748D",
