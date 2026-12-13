@@ -1,0 +1,72 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isOwner() {
+      return request.auth != null
+        && request.auth.uid == "gxqipptAHOPYKO99vbwfY2Zzfo02";
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function hasVerifiedEmail() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true;
+    }
+
+    match /users/{userId} {
+      allow create: if isSignedIn()
+        && request.auth.uid == userId
+        && request.resource.data.keys().hasAll([
+          "uid", "name", "email", "grade", "role",
+          "status", "emailVerified", "createdAt"
+        ])
+        && request.resource.data.keys().hasOnly([
+          "uid", "name", "email", "grade", "role",
+          "status", "emailVerified", "createdAt"
+        ])
+        && request.resource.data.uid == userId
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 100
+        && request.resource.data.role == "student"
+        && request.resource.data.status == "pending"
+        && request.resource.data.emailVerified == false
+        && request.resource.data.grade in [
+          "primary-1", "primary-2", "primary-3",
+          "primary-4", "primary-5", "primary-6",
+          "preparatory-1", "preparatory-2", "preparatory-3",
+          "secondary-1", "secondary-2", "secondary-3"
+        ];
+
+      allow read: if isOwner()
+        || (hasVerifiedEmail() && request.auth.uid == userId);
+
+      allow update, delete: if isOwner();
+
+      match /notifications/{notificationId} {
+        allow read: if isOwner()
+          || (hasVerifiedEmail() && request.auth.uid == userId);
+
+        allow create, delete: if isOwner();
+
+        allow update: if isOwner()
+          || (
+            hasVerifiedEmail()
+            && request.auth.uid == userId
+            && request.resource.data.diff(resource.data)
+              .affectedKeys().hasOnly(["read"])
+            && request.resource.data.read is bool
+          );
+      }
+    }
+
+    match /{document=**} {
+      allow read, write: if isOwner();
+    }
+  }
+}
