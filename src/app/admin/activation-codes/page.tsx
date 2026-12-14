@@ -20,6 +20,11 @@ type ActivationCode = {
   revokedAt: string | null;
 };
 
+type GeneratedReward = {
+  credits: number;
+  durationDays: number;
+};
+
 export default function AdminActivationCodesPage() {
   const router = useRouter();
 
@@ -93,8 +98,10 @@ export default function AdminActivationCodesPage() {
 
           const current = auth.currentUser;
 
-          // المدير يُعتمد على UID فقط، دون اشتراط تأكيد البريد.
-          if (!current || current.uid !== OWNER_UID) {
+          if (
+            !current ||
+            current.uid !== OWNER_UID
+          ) {
             router.replace("/admin");
             return;
           }
@@ -487,14 +494,19 @@ export default function AdminActivationCodesPage() {
         <form onSubmit={createCodes}>
           <div style={styles.formGrid}>
             <div>
-              <label style={styles.label}>عدد الأكواد</label>
+              <label style={styles.label}>
+                عدد الأكواد
+              </label>
+
               <input
                 type="number"
                 min="1"
                 max="100"
                 step="1"
                 value={quantity}
-                onChange={(event) => setQuantity(event.target.value)}
+                onChange={(event) =>
+                  setQuantity(event.target.value)
+                }
                 style={styles.input}
                 disabled={creating}
                 required
@@ -505,13 +517,16 @@ export default function AdminActivationCodesPage() {
               <label style={styles.label}>
                 الرصيد المضاف لكل كود
               </label>
+
               <input
                 type="number"
                 min="0"
                 max="100000"
                 step="1"
                 value={credits}
-                onChange={(event) => setCredits(event.target.value)}
+                onChange={(event) =>
+                  setCredits(event.target.value)
+                }
                 style={styles.input}
                 disabled={creating}
                 required
@@ -522,13 +537,16 @@ export default function AdminActivationCodesPage() {
               <label style={styles.label}>
                 أيام الاشتراك المضافة لكل كود
               </label>
+
               <input
                 type="number"
                 min="0"
                 max="3650"
                 step="1"
                 value={durationDays}
-                onChange={(event) => setDurationDays(event.target.value)}
+                onChange={(event) =>
+                  setDurationDays(event.target.value)
+                }
                 style={styles.input}
                 disabled={creating}
                 required
@@ -549,7 +567,9 @@ export default function AdminActivationCodesPage() {
               opacity: creating ? 0.6 : 1,
             }}
           >
-            {creating ? "جاري إنشاء الأكواد..." : "إنشاء الأكواد"}
+            {creating
+              ? "جاري إنشاء الأكواد..."
+              : "إنشاء الأكواد"}
           </button>
         </form>
       </section>
@@ -587,7 +607,9 @@ export default function AdminActivationCodesPage() {
       <section style={styles.panel}>
         <div style={styles.sectionHeader}>
           <div>
-            <h2 style={styles.sectionTitle}>سجل الأكواد</h2>
+            <h2 style={styles.sectionTitle}>
+              سجل الأكواد
+            </h2>
             <p style={styles.muted}>
               آخر 200 كود بحد أقصى حسب تاريخ الإنشاء.
             </p>
