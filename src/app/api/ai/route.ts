@@ -403,7 +403,6 @@ async function generateWithGemini(
       }
     );
 
-    // التعديل الجديد: قراءة سبب الخطأ الحقيقي من Gemini.
     if (!response.ok) {
       const responseText = await response.text();
 
@@ -589,7 +588,15 @@ export async function POST(request: NextRequest) {
 
   try {
     settings = await getToolSettings(toolId);
-  } catch {
+  } catch (error) {
+    console.error("[ACADEON_TOOL_SETTINGS_ERROR]", {
+      toolId,
+      errorName: error instanceof Error ? error.name : "UnknownError",
+      errorMessage: error instanceof Error
+        ? error.message.slice(0, 500)
+        : "Non-Error thrown",
+    });
+
     return jsonError(
       "تعذر تحميل إعدادات الأداة.",
       503
@@ -628,7 +635,15 @@ export async function POST(request: NextRequest) {
 
     try {
       eligible = await hasActiveSubscription(uid);
-    } catch {
+    } catch (error) {
+      console.error("[ACADEON_SUBSCRIPTION_CHECK_ERROR]", {
+        toolId,
+        errorName: error instanceof Error ? error.name : "UnknownError",
+        errorMessage: error instanceof Error
+          ? error.message.slice(0, 500)
+          : "Non-Error thrown",
+      });
+
       return jsonError(
         "تعذر التحقق من اشتراكك حاليًا. حاول مرة أخرى لاحقًا.",
         503
@@ -641,6 +656,11 @@ export async function POST(request: NextRequest) {
   const apiKey = process.env.GEMINI_API_KEY;
 
   if (!apiKey) {
+    console.error("[ACADEON_GEMINI_KEY_MISSING]", {
+      toolId,
+      message: "GEMINI_API_KEY is not configured",
+    });
+
     return jsonError(
       "خدمة الذكاء الاصطناعي غير مهيأة على الخادم.",
       503
@@ -707,11 +727,33 @@ export async function POST(request: NextRequest) {
       }
     );
   } catch (error) {
+    // تسجيل الخطأ الحقيقي لتحديد سبب فشل الطلب.
+    console.error("[ACADEON_AI_ROUTE_FAILURE]", {
+      toolId,
+      ownerRequest: isOwner,
+      errorName: error instanceof Error
+        ? error.name
+        : "UnknownError",
+      errorMessage: error instanceof Error
+        ? error.message.slice(0, 500)
+        : "Non-Error thrown",
+      stack: error instanceof Error
+        ? error.stack?.slice(0, 1500)
+        : undefined,
+    });
+
     if (reservationId) {
       try {
         await releaseToolUsage(uid, reservationId);
-      } catch {
-        // لا نعرض تفاصيل الخادم أو قاعدة البيانات للطالب.
+      } catch (releaseError) {
+        console.error("[ACADEON_AI_RESERVATION_RELEASE_FAILURE]", {
+          errorName: releaseError instanceof Error
+            ? releaseError.name
+            : "UnknownError",
+          errorMessage: releaseError instanceof Error
+            ? releaseError.message.slice(0, 300)
+            : "Non-Error thrown",
+        });
       }
     }
 
