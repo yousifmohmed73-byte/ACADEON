@@ -59,18 +59,18 @@ export async function checkStudentAccess(
     email: typeof data.email === "string" ? data.email : "",
     grade: typeof data.grade === "string" ? data.grade : "",
     role: typeof data.role === "string" ? data.role : "",
-    status: typeof data.status === "string" ? data.status : "active",
+    status: typeof data.status === "string" ? data.status : "",
   };
 
   if (profile.role !== "student") {
     return { allowed: false, reason: "not-student" };
   }
 
-  if (profile.status === "suspended") {
+  if (profile.status !== "active" && profile.status !== "pending") {
     return {
       allowed: false,
       reason: "not-active",
-      status: profile.status,
+      status: profile.status || "unknown",
     };
   }
 
