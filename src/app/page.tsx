@@ -1,4 +1,6 @@
+
 import Link from "next/link";
+import AdminHomeLink from "@/components/AdminHomeLink";
 
 const tools = [
   {
@@ -88,9 +90,12 @@ export default function HomePage() {
         </nav>
 
         <div className="landing-header-actions">
+          <AdminHomeLink />
+
           <Link href="/login" className="landing-login">
             تسجيل الدخول
           </Link>
+
           <Link href="/register" className="landing-register">
             إنشاء حساب
             <span>←</span>
