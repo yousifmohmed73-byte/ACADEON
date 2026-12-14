@@ -10,6 +10,8 @@ import {
 } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 
+const OWNER_UID = "ytqgQ1dJ5zOcuE35AcDGM23F7uq2";
+
 export default function LoginPage() {
   const router = useRouter();
 
@@ -36,9 +38,20 @@ export default function LoginPage() {
         password
       );
 
-      if (!result.user.emailVerified) {
+      // المدير: لا يشترط تأكيد البريد
+      if (result.user.uid === OWNER_UID) {
+        router.replace("/admin");
+        return;
+      }
+
+      // الطلاب: يجب تأكيد البريد الإلكتروني
+      await result.user.reload();
+
+      if (!auth.currentUser?.emailVerified) {
         await signOut(auth);
-        setError("لازم تأكد بريدك الإلكتروني أولاً من رسالة التفعيل.");
+        setError(
+          "لازم تأكد بريدك الإلكتروني أولاً من رسالة التفعيل."
+        );
         return;
       }
 
