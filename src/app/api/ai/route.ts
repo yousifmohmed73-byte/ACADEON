@@ -403,15 +403,51 @@ async function generateWithGemini(
       }
     );
 
-    if (response.status === 429) {
-      throw new Error("GEMINI_QUOTA_EXCEEDED");
-    }
-
-    if (response.status === 403) {
-      throw new Error("GEMINI_ACCESS_DENIED");
-    }
-
+    // التعديل الجديد: قراءة سبب الخطأ الحقيقي من Gemini.
     if (!response.ok) {
+      const responseText = await response.text();
+
+      let providerCode: string | null = null;
+      let providerMessage: string | null = null;
+
+      try {
+        const providerError = JSON.parse(responseText)?.error;
+
+        if (providerError && typeof providerError === "object") {
+          providerCode =
+            typeof providerError.status === "string"
+              ? providerError.status.slice(0, 100)
+              : null;
+
+          providerMessage =
+            typeof providerError.message === "string"
+              ? providerError.message.slice(0, 500)
+              : null;
+        }
+      } catch {
+        providerMessage = responseText.slice(0, 300);
+      }
+
+      console.error("[ACADEON_GEMINI_ERROR]", {
+        toolId,
+        httpStatus: response.status,
+        statusText: response.statusText,
+        requestId:
+          response.headers.get("x-request-id") ||
+          response.headers.get("x-goog-request-id") ||
+          null,
+        providerCode,
+        providerMessage,
+      });
+
+      if (response.status === 429) {
+        throw new Error("GEMINI_QUOTA_EXCEEDED");
+      }
+
+      if (response.status === 403 || response.status === 401) {
+        throw new Error("GEMINI_ACCESS_DENIED");
+      }
+
       throw new Error("GEMINI_REQUEST_FAILED");
     }
 
