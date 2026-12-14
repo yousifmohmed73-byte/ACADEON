@@ -1,4 +1,3 @@
-
 import type { NextRequest } from "next/server";
 import type { DecodedIdToken } from "firebase-admin/auth";
 
@@ -166,14 +165,19 @@ export async function authenticateStudent(
     };
   }
 
-  if (data.status !== "active") {
+  if (data.status === "suspended") {
     return {
       success: false,
       status: 403,
-      error:
-        data.status === "suspended"
-          ? "حسابك موقوف حاليًا."
-          : "حسابك لا يزال قيد المراجعة.",
+      error: "حسابك موقوف حاليًا.",
+    };
+  }
+
+  if (data.status !== "active" && data.status !== "pending") {
+    return {
+      success: false,
+      status: 403,
+      error: "حالة حسابك غير صالحة. تواصل مع الدعم.",
     };
   }
 
