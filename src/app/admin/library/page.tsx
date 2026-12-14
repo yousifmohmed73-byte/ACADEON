@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
@@ -45,6 +46,8 @@ const EMPTY_FORM = {
   status: "draft" as "draft" | "published",
 };
 
+const OWNER_UID = "ytqgQ1dJ5zOcuE35AcDGM23F7uq2";
+
 export default function AdminLibraryPage() {
   const router = useRouter();
 
@@ -59,9 +62,9 @@ export default function AdminLibraryPage() {
   const getToken = useCallback(async () => {
     const user = auth.currentUser;
 
-    if (!user) {
+    if (!user || user.uid !== OWNER_UID) {
       router.replace("/login");
-      throw new Error("يجب تسجيل الدخول أولًا.");
+      throw new Error("غير مصرح لك بتنفيذ هذا الإجراء.");
     }
 
     return user.getIdToken(true);
@@ -106,8 +109,12 @@ export default function AdminLibraryPage() {
         return;
       }
 
-      if (user.uid !== "gxqipptAHOPYKO99vbwfY2Zzfo02") {
-        router.replace("/dashboard");
+      await user.reload();
+
+      const currentUser = auth.currentUser;
+
+      if (!currentUser || currentUser.uid !== OWNER_UID) {
+        router.replace("/admin");
         return;
       }
 
