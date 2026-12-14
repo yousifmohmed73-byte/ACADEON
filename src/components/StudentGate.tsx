@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
@@ -6,6 +7,8 @@ import { onAuthStateChanged, signOut } from "firebase/auth";
 
 import { auth } from "@/lib/firebase";
 import { checkStudentAccess } from "@/lib/student-access";
+
+const OWNER_UID = "ytqgQ1dJ5zOcuE35AcDGM23F7uq2";
 
 type StudentGateProps = {
   children: ReactNode;
@@ -32,7 +35,25 @@ export default function StudentGate({
       }
 
       try {
-        const result = await checkStudentAccess(user);
+        await user.reload();
+
+        const currentUser = auth.currentUser;
+
+        if (!currentUser) {
+          router.replace("/login");
+          return;
+        }
+
+        // المدير يدخل الأدوات مباشرة دون المرور بصلاحيات الطالب.
+        if (currentUser.uid === OWNER_UID) {
+          if (!active) return;
+
+          setAllowed(true);
+          setLoading(false);
+          return;
+        }
+
+        const result = await checkStudentAccess(currentUser);
 
         if (!active) return;
 
@@ -62,7 +83,7 @@ export default function StudentGate({
             );
           } else {
             setMessage(
-              "حسابك لا يزال قيد المراجعة. ستتمكن من استخدام الأدوات بعد موافقة إدارة ACADEON."
+              "حسابك غير مفعّل حاليًا. يرجى التواصل مع إدارة ACADEON."
             );
           }
         } else if (result.reason === "profile-missing") {
