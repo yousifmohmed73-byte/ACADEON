@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -6,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 
-const OWNER_UID = "gxqipptAHOPYKO99vbwfY2Zzfo02";
+const OWNER_UID = "ytqgQ1dJ5zOcuE35AcDGM23F7uq2";
 
 export default function AdminPage() {
   const router = useRouter();
@@ -33,11 +34,7 @@ export default function AdminPage() {
 
         const current = auth.currentUser;
 
-        if (
-          !current ||
-          current.uid !== OWNER_UID ||
-          !current.emailVerified
-        ) {
+        if (!current || current.uid !== OWNER_UID) {
           router.replace("/dashboard");
           return;
         }
