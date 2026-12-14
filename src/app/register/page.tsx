@@ -6,7 +6,7 @@ import {
   createUserWithEmailAndPassword,
   sendEmailVerification,
   signOut,
-  deleteUser
+  deleteUser,
 } from "firebase/auth";
 import { doc, setDoc, serverTimestamp } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
@@ -43,7 +43,7 @@ export default function RegisterPage() {
       "primary-1", "primary-2", "primary-3",
       "primary-4", "primary-5", "primary-6",
       "preparatory-1", "preparatory-2", "preparatory-3",
-      "secondary-1", "secondary-2", "secondary-3"
+      "secondary-1", "secondary-2", "secondary-3",
     ];
 
     if (!allowedGrades.includes(grade)) {
@@ -71,16 +71,20 @@ export default function RegisterPage() {
           email: cleanEmail,
           grade,
           role: "student",
-          status: "pending",
+
+          // التسجيل أصبح نشطًا دون انتظار موافقة المدير.
+          status: "active",
+
+          // تأكيد البريد ما زال مطلوبًا.
           emailVerified: false,
-          createdAt: serverTimestamp()
+          createdAt: serverTimestamp(),
         });
-      } catch (firestoreError) {
+      } catch {
         try {
           await deleteUser(result.user);
           createdUser = null;
         } catch {
-          // الحساب قد يظل موجودًا إذا تعذر حذفه.
+          // قد يظل الحساب موجودًا إذا تعذر حذفه.
         }
 
         throw new Error(
@@ -102,11 +106,11 @@ export default function RegisterPage() {
 
       if (verificationSent) {
         setMessage(
-          "تم إنشاء حسابك وحفظ بياناتك بنجاح. افتح بريدك الإلكتروني واضغط على رابط التأكيد قبل تسجيل الدخول."
+          "تم إنشاء حسابك بنجاح! حسابك نشط ولا يحتاج موافقة الإدارة. افتح بريدك الإلكتروني واضغط على رابط التأكيد قبل تسجيل الدخول."
         );
       } else {
         setMessage(
-          "تم إنشاء حسابك وحفظ بياناتك، لكن تعذر إرسال رسالة التأكيد. يمكنك المحاولة لاحقًا من صفحة تسجيل الدخول."
+          "تم إنشاء حسابك وتفعيله، لكن تعذر إرسال رسالة التأكيد. حاول لاحقًا من صفحة تسجيل الدخول."
         );
       }
     } catch (err: unknown) {
@@ -114,7 +118,7 @@ export default function RegisterPage() {
         try {
           await signOut(auth);
         } catch {
-          // لا نوقف عرض رسالة الخطأ إذا تعذر تسجيل الخروج.
+          // لا نوقف عرض رسالة الخطأ.
         }
       }
 
@@ -151,7 +155,7 @@ export default function RegisterPage() {
         minHeight: "100vh",
         display: "flex",
         alignItems: "center",
-        padding: 16
+        padding: 16,
       }}
     >
       <form
@@ -163,7 +167,7 @@ export default function RegisterPage() {
           padding: 30,
           background: "#101a2b",
           border: "1px solid rgba(255,255,255,.1)",
-          borderRadius: 22
+          borderRadius: 22,
         }}
       >
         <h1 style={{ color: "#00d4ff", marginBottom: 10 }}>
@@ -247,7 +251,7 @@ export default function RegisterPage() {
           style={{
             width: "100%",
             border: 0,
-            opacity: loading ? 0.7 : 1
+            opacity: loading ? 0.7 : 1,
           }}
         >
           {loading ? "جارٍ إنشاء الحساب..." : "إنشاء الحساب"}
@@ -275,5 +279,5 @@ const inputStyle: React.CSSProperties = {
   background: "#090e1a",
   color: "#e7edf5",
   fontSize: 16,
-  outline: "none"
+  outline: "none",
 };
