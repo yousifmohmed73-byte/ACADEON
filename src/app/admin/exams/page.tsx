@@ -17,7 +17,7 @@ import {
 
 import { auth, db } from "@/lib/firebase";
 
-const OWNER_UID = "gxqipptAHOPYKO99vbwfY2Zzfo02";
+const OWNER_UID = "ytqgQ1dJ5zOcuE35AcDGM23F7uq2";
 
 const GRADES = [
   { value: "all", label: "جميع المراحل" },
@@ -134,14 +134,10 @@ export default function AdminExamsPage() {
 
         const currentUser = auth.currentUser;
 
-        if (
-          !currentUser ||
-          currentUser.uid !== OWNER_UID ||
-          !currentUser.emailVerified
-        ) {
+        if (!currentUser || currentUser.uid !== OWNER_UID) {
           if (alive) {
             setLoading(false);
-            router.replace("/dashboard");
+            router.replace("/admin");
           }
           return;
         }
@@ -344,11 +340,7 @@ export default function AdminExamsPage() {
     try {
       const currentUser = auth.currentUser;
 
-      if (
-        !currentUser ||
-        currentUser.uid !== OWNER_UID ||
-        !currentUser.emailVerified
-      ) {
+      if (!currentUser || currentUser.uid !== OWNER_UID) {
         throw new Error("UNAUTHORIZED");
       }
 
@@ -409,6 +401,12 @@ export default function AdminExamsPage() {
     setError("");
 
     try {
+      const currentUser = auth.currentUser;
+
+      if (!currentUser || currentUser.uid !== OWNER_UID) {
+        throw new Error("UNAUTHORIZED");
+      }
+
       await deleteDoc(doc(db, "exams", exam.id));
 
       setExams((current) =>
