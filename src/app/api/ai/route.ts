@@ -19,6 +19,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const GEMINI_MODEL = "gemini-3.1-flash-lite";
+const GEMINI_FALLBACK_MODEL = "gemini-3.5-flash-lite";
 
 const MIN_DAILY_USAGE_LIMIT = 1;
 const MAX_DAILY_USAGE_LIMIT = 1000;
@@ -360,122 +361,148 @@ async function generateWithGemini(
     });
   }
 
-  const controller = new AbortController();
-
-  const timeout = setTimeout(
-    () => controller.abort(),
-    GEMINI_TIMEOUT_MS
-  );
-
-  try {
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": apiKey,
-        },
-        body: JSON.stringify({
-          system_instruction: {
-            parts: [
-              {
-                text: TOOL_INSTRUCTIONS[toolId],
-              },
-            ],
-          },
-          contents: [
-            {
-              role: "user",
-              parts,
-            },
-          ],
-          generationConfig: {
-            temperature: toolId === "flashcards" ? 0.2 : 0.35,
-            maxOutputTokens: 2048,
-            ...(toolId === "flashcards"
-              ? { responseMimeType: "application/json" }
-              : {}),
-          },
-        }),
-        cache: "no-store",
-        signal: controller.signal,
-      }
+  async function requestModel(model: string): Promise<Response> {
+    const controller = new AbortController();
+    const timeout = setTimeout(
+      () => controller.abort(),
+      GEMINI_TIMEOUT_MS
     );
 
-    if (!response.ok) {
-      const responseText = await response.text();
-
-      let providerCode: string | null = null;
-      let providerMessage: string | null = null;
-
-      try {
-        const providerError = JSON.parse(responseText)?.error;
-
-        if (providerError && typeof providerError === "object") {
-          providerCode =
-            typeof providerError.status === "string"
-              ? providerError.status.slice(0, 100)
-              : null;
-
-          providerMessage =
-            typeof providerError.message === "string"
-              ? providerError.message.slice(0, 500)
-              : null;
+    try {
+      return await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": apiKey,
+          },
+          body: JSON.stringify({
+            system_instruction: {
+              parts: [
+                {
+                  text: TOOL_INSTRUCTIONS[toolId],
+                },
+              ],
+            },
+            contents: [
+              {
+                role: "user",
+                parts,
+              },
+            ],
+            generationConfig: {
+              temperature: toolId === "flashcards" ? 0.2 : 0.35,
+              maxOutputTokens: 2048,
+              ...(toolId === "flashcards"
+                ? { responseMimeType: "application/json" }
+                : {}),
+            },
+          }),
+          cache: "no-store",
+          signal: controller.signal,
         }
-      } catch {
-        providerMessage = responseText.slice(0, 300);
+      );
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        error.name === "AbortError"
+      ) {
+        throw new Error("GEMINI_TIMEOUT");
       }
 
-      console.error("[ACADEON_GEMINI_ERROR]", {
-        toolId,
-        httpStatus: response.status,
-        statusText: response.statusText,
-        requestId:
-          response.headers.get("x-request-id") ||
-          response.headers.get("x-goog-request-id") ||
-          null,
-        providerCode,
-        providerMessage,
-      });
-
-      if (response.status === 429) {
-        throw new Error("GEMINI_QUOTA_EXCEEDED");
-      }
-
-      if (response.status === 403 || response.status === 401) {
-        throw new Error("GEMINI_ACCESS_DENIED");
-      }
-
-      throw new Error("GEMINI_REQUEST_FAILED");
+      throw error;
+    } finally {
+      clearTimeout(timeout);
     }
-
-    const result = await response.json();
-
-    const answer = result?.candidates?.[0]?.content?.parts
-      ?.map((part: { text?: unknown }) =>
-        typeof part.text === "string" ? part.text : ""
-      )
-      .join("")
-      .trim();
-
-    if (!answer) {
-      throw new Error("GEMINI_EMPTY_RESPONSE");
-    }
-
-    return answer;
-  } catch (error) {
-    if (
-      error instanceof Error &&
-      error.name === "AbortError"
-    ) {
-      throw new Error("GEMINI_TIMEOUT");
-    }
-
-    throw error;
-  } finally {
-    clearTimeout(timeout);
   }
+
+  async function logProviderError(
+    response: Response,
+    model: string
+  ): Promise<void> {
+    const responseText = await response.text();
+
+    let providerCode: string | null = null;
+    let providerMessage: string | null = null;
+
+    try {
+      const providerError = JSON.parse(responseText)?.error;
+
+      if (providerError && typeof providerError === "object") {
+        providerCode =
+          typeof providerError.status === "string"
+            ? providerError.status.slice(0, 100)
+            : null;
+
+        providerMessage =
+          typeof providerError.message === "string"
+            ? providerError.message.slice(0, 500)
+            : null;
+      }
+    } catch {
+      providerMessage = responseText.slice(0, 300);
+    }
+
+    console.error("[ACADEON_GEMINI_ERROR]", {
+      toolId,
+      model,
+      httpStatus: response.status,
+      statusText: response.statusText,
+      requestId:
+        response.headers.get("x-request-id") ||
+        response.headers.get("x-goog-request-id") ||
+        null,
+      providerCode,
+      providerMessage,
+    });
+  }
+
+  let model = GEMINI_MODEL;
+  let response = await requestModel(model);
+
+  // إعادة المحاولة بنموذج احتياطي إذا كان النموذج الأساسي غير متاح مؤقتًا.
+  if (response.status === 503) {
+    await logProviderError(response, model);
+
+    console.warn("[ACADEON_GEMINI_FALLBACK]", {
+      toolId,
+      fromModel: model,
+      toModel: GEMINI_FALLBACK_MODEL,
+    });
+
+    model = GEMINI_FALLBACK_MODEL;
+    response = await requestModel(model);
+  }
+
+  if (!response.ok) {
+    await logProviderError(response, model);
+
+    if (response.status === 429) {
+      throw new Error("GEMINI_QUOTA_EXCEEDED");
+    }
+
+    if (response.status === 403 || response.status === 401) {
+      throw new Error("GEMINI_ACCESS_DENIED");
+    }
+
+    throw new Error("GEMINI_REQUEST_FAILED");
+  }
+
+  const result = await response.json();
+
+  const answer = result?.candidates?.[0]?.content?.parts
+    ?.map((part: { text?: unknown }) =>
+      typeof part.text === "string" ? part.text : ""
+    )
+    .join("")
+    .trim();
+
+  if (!answer) {
+    throw new Error("GEMINI_EMPTY_RESPONSE");
+  }
+
+  return answer;
 }
 
 export async function POST(request: NextRequest) {
