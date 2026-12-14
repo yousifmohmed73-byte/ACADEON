@@ -16,7 +16,7 @@ import {
 } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 
-const OWNER_UID = "gxqipptAHOPYKO99vbwfY2Zzfo02";
+const OWNER_UID = "ytqgQ1dJ5zOcuE35AcDGM23F7uq2";
 
 const GRADES = [
   { value: "primary-1", label: "الأول الابتدائي" },
@@ -125,14 +125,10 @@ export default function QuestionBankPage() {
         await user.reload();
         const currentUser = auth.currentUser;
 
-        if (
-          !currentUser ||
-          currentUser.uid !== OWNER_UID ||
-          !currentUser.emailVerified
-        ) {
+        if (!currentUser || currentUser.uid !== OWNER_UID) {
           if (alive) {
             setLoading(false);
-            router.replace("/dashboard");
+            router.replace("/admin");
           }
           return;
         }
@@ -225,11 +221,7 @@ export default function QuestionBankPage() {
     try {
       const user = auth.currentUser;
 
-      if (
-        !user ||
-        user.uid !== OWNER_UID ||
-        !user.emailVerified
-      ) {
+      if (!user || user.uid !== OWNER_UID) {
         throw new Error("UNAUTHORIZED");
       }
 
@@ -294,6 +286,12 @@ export default function QuestionBankPage() {
 
   async function removeQuestion(question: Question) {
     if (!authorized) return;
+
+    const user = auth.currentUser;
+    if (!user || user.uid !== OWNER_UID) {
+      setError("غير مصرح لك بحذف الأسئلة.");
+      return;
+    }
 
     const confirmed = window.confirm(
       "هل أنت متأكد من حذف هذا السؤال نهائيًا؟"
