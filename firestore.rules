@@ -1,3 +1,4 @@
+
 rules_version = '2';
 
 service cloud.firestore {
@@ -5,7 +6,7 @@ service cloud.firestore {
 
     function isOwner() {
       return request.auth != null
-        && request.auth.uid == "gxqipptAHOPYKO99vbwfY2Zzfo02";
+        && request.auth.uid == "ytqgQ1dJ5zOcuE35AcDGM23F7uq2";
     }
 
     function isSignedIn() {
