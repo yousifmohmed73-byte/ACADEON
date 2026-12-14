@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
@@ -5,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 
-const OWNER_UID = "gxqipptAHOPYKO99vbwfY2Zzfo02";
+const OWNER_UID = "ytqgQ1dJ5zOcuE35AcDGM23F7uq2";
 
 const GRADES = [
   { value: "primary-1", label: "الصف الأول الابتدائي" },
@@ -76,11 +77,7 @@ export default function AdminStudentsPage() {
 
     const refreshedUser = auth.currentUser;
 
-    if (
-      !refreshedUser ||
-      refreshedUser.uid !== OWNER_UID ||
-      !refreshedUser.emailVerified
-    ) {
+    if (!refreshedUser || refreshedUser.uid !== OWNER_UID) {
       throw new Error("OWNER_REQUIRED");
     }
 
@@ -129,12 +126,8 @@ export default function AdminStudentsPage() {
 
         const current = auth.currentUser;
 
-        if (
-          !current ||
-          current.uid !== OWNER_UID ||
-          !current.emailVerified
-        ) {
-          router.replace("/dashboard");
+        if (!current || current.uid !== OWNER_UID) {
+          router.replace("/admin");
           return;
         }
 
@@ -201,7 +194,6 @@ export default function AdminStudentsPage() {
       const gradeChanged = editGrade !== selected.grade;
       const statusChanged = editStatus !== selected.status;
 
-      // أولًا: تحديث الاسم والصف فقط.
       if (nameChanged || gradeChanged) {
         const response = await fetch("/api/admin/students", {
           method: "PATCH",
@@ -223,7 +215,6 @@ export default function AdminStudentsPage() {
         }
       }
 
-      // ثانيًا: تحديث الحالة عبر المسار المتخصص.
       if (statusChanged) {
         const response = await fetch("/api/admin/students/status", {
           method: "PATCH",
@@ -258,7 +249,6 @@ export default function AdminStudentsPage() {
           : "حدث خطأ أثناء الحفظ."
       );
 
-      // نعيد تحميل البيانات حتى تظهر الحالة الفعلية بعد أي تحديث جزئي.
       try {
         await loadStudents();
       } catch {
@@ -363,7 +353,7 @@ export default function AdminStudentsPage() {
           <h2>تعذر فتح الصفحة</h2>
           <p>{error || "هذه الصفحة مخصصة للمالك فقط."}</p>
           <button
-            onClick={() => router.replace("/dashboard")}
+            onClick={() => router.replace("/admin")}
             style={styles.button}
           >
             العودة
