@@ -14,6 +14,8 @@ import {
 import StudentNavigation from "@/components/StudentNavigation";
 import DashboardStatCard from "@/components/DashboardStatCard";
 
+const OWNER_UID = "ytqgQ1dJ5zOcuE35AcDGM23F7uq2";
+
 export default function DashboardPage() {
   const router = useRouter();
 
@@ -49,6 +51,14 @@ export default function DashboardPage() {
             return;
           }
 
+          // المدير ينتقل مباشرة إلى لوحة الإدارة.
+          // لا يُشترط تأكيد البريد لحساب المدير.
+          if (currentUser.uid === OWNER_UID) {
+            router.replace("/admin");
+            return;
+          }
+
+          // تأكيد البريد مطلوب للطلاب فقط.
           if (!currentUser.emailVerified) {
             await signOut(auth);
 
@@ -65,6 +75,7 @@ export default function DashboardPage() {
 
           if (!active) return;
 
+          // منع أي حساب إداري آخر من استخدام لوحة الطالب.
           if (
             data.role === "owner" ||
             data.role === "admin"
