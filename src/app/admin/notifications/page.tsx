@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
@@ -5,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 
-const OWNER_UID = "gxqipptAHOPYKO99vbwfY2Zzfo02";
+const OWNER_UID = "ytqgQ1dJ5zOcuE35AcDGM23F7uq2";
 
 const GRADES = [
   { value: "all", label: "كل الصفوف" },
@@ -81,12 +82,8 @@ export default function AdminNotificationsPage() {
 
     const current = auth.currentUser;
 
-    if (
-      !current ||
-      current.uid !== OWNER_UID ||
-      !current.emailVerified
-    ) {
-      throw new Error("يجب الدخول بحساب المالك المؤكد.");
+    if (!current || current.uid !== OWNER_UID) {
+      throw new Error("غير مصرح لك باستخدام إدارة الإشعارات.");
     }
 
     return current.getIdToken(true);
@@ -170,12 +167,8 @@ export default function AdminNotificationsPage() {
 
         const current = auth.currentUser;
 
-        if (
-          !current ||
-          current.uid !== OWNER_UID ||
-          !current.emailVerified
-        ) {
-          router.replace("/dashboard");
+        if (!current || current.uid !== OWNER_UID) {
+          router.replace("/admin");
           return;
         }
 
@@ -342,7 +335,7 @@ export default function AdminNotificationsPage() {
             {error || "هذه الصفحة مخصصة للمالك فقط."}
           </p>
           <button
-            onClick={() => router.replace("/dashboard")}
+            onClick={() => router.replace("/admin")}
             className="mt-5 rounded-xl bg-[#00D4FF] px-5 py-3 font-bold text-[#090E1A]"
           >
             العودة
