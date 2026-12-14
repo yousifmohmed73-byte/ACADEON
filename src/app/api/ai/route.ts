@@ -1,7 +1,10 @@
 
 import { NextRequest, NextResponse } from "next/server";
 
-import { authenticateStudent } from "@/lib/server-auth";
+import {
+  authenticateStudent,
+  authenticateOwner,
+} from "@/lib/server-auth";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { DEFAULT_TOOL_SETTINGS } from "@/lib/tool-settings";
 import { hasActiveSubscription } from "@/lib/subscription-access";
@@ -441,16 +444,27 @@ async function generateWithGemini(
 }
 
 export async function POST(request: NextRequest) {
-  const authentication = await authenticateStudent(request);
+  // المدير له صلاحية مستقلة عن صلاحيات الطالب.
+  const ownerAuthentication = await authenticateOwner(request);
 
-  if (!authentication.success) {
-    return jsonError(
-      authentication.error,
-      authentication.status
-    );
+  let isOwner = false;
+  let uid = "";
+
+  if (ownerAuthentication.success) {
+    isOwner = true;
+    uid = ownerAuthentication.data.uid;
+  } else {
+    const studentAuthentication = await authenticateStudent(request);
+
+    if (!studentAuthentication.success) {
+      return jsonError(
+        studentAuthentication.error,
+        studentAuthentication.status
+      );
+    }
+
+    uid = studentAuthentication.data.uid;
   }
-
-  const uid = authentication.data.uid;
 
   const parsed = await readLimitedJson(request);
 
@@ -570,9 +584,10 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // المدير يتجاوز الاشتراك والرصيد وحد الاستخدام اليومي.
   let consumeCredit = false;
 
-  if (settings.access === "paid") {
+  if (!isOwner && settings.access === "paid") {
     let eligible = false;
 
     try {
@@ -600,32 +615,35 @@ export async function POST(request: NextRequest) {
   let usage: unknown = undefined;
 
   try {
-    const reservation = await reserveToolUsage(
-      uid,
-      toolId,
-      settings.usageLimit,
-      consumeCredit
-    );
+    // المدير لا يحجز استخدامًا ولا يُخصم منه رصيد.
+    if (!isOwner) {
+      const reservation = await reserveToolUsage(
+        uid,
+        toolId,
+        settings.usageLimit,
+        consumeCredit
+      );
 
-    usage = reservation.usage;
+      usage = reservation.usage;
 
-    if (!reservation.success) {
-      if (reservation.reason === "CREDITS_EXHAUSTED") {
+      if (!reservation.success) {
+        if (reservation.reason === "CREDITS_EXHAUSTED") {
+          return jsonError(
+            "رصيدك غير كافٍ لاستخدام هذه الأداة. اشترك أو استخدم كود تفعيل لإضافة رصيد.",
+            403,
+            reservation.usage
+          );
+        }
+
         return jsonError(
-          "رصيدك غير كافٍ لاستخدام هذه الأداة. اشترك أو استخدم كود تفعيل لإضافة رصيد.",
-          403,
+          "وصلت إلى الحد اليومي المسموح لهذه الأداة. حاول مرة أخرى غدًا.",
+          429,
           reservation.usage
         );
       }
 
-      return jsonError(
-        "وصلت إلى الحد اليومي المسموح لهذه الأداة. حاول مرة أخرى غدًا.",
-        429,
-        reservation.usage
-      );
+      reservationId = reservation.reservationId;
     }
-
-    reservationId = reservation.reservationId;
 
     const answer = await generateWithGemini(
       apiKey,
@@ -634,12 +652,15 @@ export async function POST(request: NextRequest) {
       images
     );
 
-    await commitToolUsage(uid, reservationId);
+    if (reservationId) {
+      await commitToolUsage(uid, reservationId);
+    }
 
     return NextResponse.json(
       {
         success: true,
         answer,
+        ...(isOwner ? { owner: true } : {}),
         usage,
       },
       {
