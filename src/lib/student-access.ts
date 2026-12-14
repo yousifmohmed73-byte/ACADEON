@@ -35,29 +35,20 @@ export async function checkStudentAccess(
   user: User | null
 ): Promise<StudentAccessResult> {
   if (!user) {
-    return {
-      allowed: false,
-      reason: "not-authenticated",
-    };
+    return { allowed: false, reason: "not-authenticated" };
   }
 
   await user.reload();
 
   if (!user.emailVerified) {
-    return {
-      allowed: false,
-      reason: "email-not-verified",
-    };
+    return { allowed: false, reason: "email-not-verified" };
   }
 
   const userRef = doc(db, "users", user.uid);
   const userSnapshot = await getDoc(userRef);
 
   if (!userSnapshot.exists()) {
-    return {
-      allowed: false,
-      reason: "profile-missing",
-    };
+    return { allowed: false, reason: "profile-missing" };
   }
 
   const data = userSnapshot.data();
@@ -68,17 +59,14 @@ export async function checkStudentAccess(
     email: typeof data.email === "string" ? data.email : "",
     grade: typeof data.grade === "string" ? data.grade : "",
     role: typeof data.role === "string" ? data.role : "",
-    status: typeof data.status === "string" ? data.status : "pending",
+    status: typeof data.status === "string" ? data.status : "active",
   };
 
   if (profile.role !== "student") {
-    return {
-      allowed: false,
-      reason: "not-student",
-    };
+    return { allowed: false, reason: "not-student" };
   }
 
-  if (profile.status !== "active") {
+  if (profile.status === "suspended") {
     return {
       allowed: false,
       reason: "not-active",
@@ -88,6 +76,9 @@ export async function checkStudentAccess(
 
   return {
     allowed: true,
-    profile,
+    profile: {
+      ...profile,
+      status: "active",
+    },
   };
 }
