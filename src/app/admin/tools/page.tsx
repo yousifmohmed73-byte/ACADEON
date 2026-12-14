@@ -19,7 +19,7 @@ import {
   type ToolSetting,
 } from "@/lib/tool-settings";
 
-const OWNER_UID = "gxqipptAHOPYKO99vbwfY2Zzfo02";
+const OWNER_UID = "ytqgQ1dJ5zOcuE35AcDGM23F7uq2";
 const MIN_DAILY_LIMIT = 1;
 const MAX_DAILY_LIMIT = 1000;
 
@@ -82,7 +82,6 @@ function validateTools(value: unknown): ToolSetting[] {
       enabled: saved.enabled,
       access: saved.access,
       price: saved.price,
-      // ترحيل القيمة القديمة 0 إلى الحد الافتراضي الآمن.
       usageLimit:
         saved.usageLimit === 0
           ? defaultTool.usageLimit
@@ -119,10 +118,9 @@ export default function AdminToolsPage() {
 
         if (
           !currentUser ||
-          currentUser.uid !== OWNER_UID ||
-          !currentUser.emailVerified
+          currentUser.uid !== OWNER_UID
         ) {
-          router.replace("/dashboard");
+          router.replace("/admin");
           return;
         }
 
@@ -198,8 +196,7 @@ export default function AdminToolsPage() {
 
       if (
         !refreshedUser ||
-        refreshedUser.uid !== OWNER_UID ||
-        !refreshedUser.emailVerified
+        refreshedUser.uid !== OWNER_UID
       ) {
         throw new Error("UNAUTHORIZED");
       }
