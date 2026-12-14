@@ -1,9 +1,10 @@
+
 import type { NextRequest } from "next/server";
 import type { DecodedIdToken } from "firebase-admin/auth";
 
 import { getAdminAuth, getAdminDb } from "@/lib/firebase-admin";
 
-export const OWNER_UID = "gxqipptAHOPYKO99vbwfY2Zzfo02";
+export const OWNER_UID = "ytqgQ1dJ5zOcuE35AcDGM23F7uq2";
 
 const VALID_GRADES = [
   "primary-1",
@@ -233,10 +234,7 @@ export async function authenticateOwner(
     };
   }
 
-  if (
-    decoded.uid !== OWNER_UID ||
-    decoded.email_verified !== true
-  ) {
+  if (decoded.uid !== OWNER_UID) {
     return {
       success: false,
       status: 403,
